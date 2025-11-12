@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 1200px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-label {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+
+        .file-label:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .file-label:active {
+            transform: translateY(0);
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.6);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .filename {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .viewport {
+            flex: 1;
+            position: relative;
+            background: #f5f5f5;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .viewer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            user-select: none;
+        }
+
+        .viewer.panning {
+            cursor: grabbing;
+        }
+
+        #svgContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: 0 0;
+            transition: transform 0.1s ease-out;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            width: 100px;
+            height: 100px;
+            opacity: 0.3;
+        }
+
+        .empty-state p {
+            font-size: 18px;
+            font-weight: 500;
+        }
+
+        .footer {
+            background: #f9f9f9;
+            border-top: 1px solid #e0e0e0;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .zoom-info {
+            font-weight: 500;
+        }
+
+        .keyboard-shortcuts {
+            font-size: 12px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+            }
+
+            .controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .header h1 {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>✨ SVG Viewer</h1>
+            <div class="controls">
+                <div class="file-input-wrapper">
+                    <input type="file" id="fileInput" accept=".svg" />
+                    <label for="fileInput" class="file-label">📁 Upload SVG</label>
+                </div>
+                <button id="zoomInBtn" disabled>🔍+ Zoom In</button>
+                <button id="zoomOutBtn" disabled>🔍- Zoom Out</button>
+                <button id="resetBtn" disabled>↺ Reset</button>
+                <span class="filename" id="filename"></span>
+            </div>
+        </div>
+
+        <div class="viewport">
+            <div class="viewer" id="viewer">
+                <div id="svgContainer"></div>
+                <div class="empty-state" id="emptyState">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="40" y="40" width="120" height="120" rx="8"/>
+                        <path d="M 60 100 L 100 60 L 140 100 L 120 120 Q 100 140 80 120 Z"/>
+                    </svg>
+                    <p>Upload an SVG file to get started</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <div class="zoom-info">
+                Zoom: <span id="zoomLevel">100</span>% | Pan: Use mouse drag
+            </div>
+            <div class="keyboard-shortcuts">
+                Press +/- to zoom | Scroll to zoom | Drag to pan
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentZoom = 1;
+        let panX = 0;
+        let panY = 0;
+        let isPanning = false;
+        let startX = 0;
+        let startY = 0;
+        let currentFile = null;
+
+        const fileInput = document.getElementById('fileInput');
+        const viewer = document.getElementById('viewer');
+        const svgContainer = document.getElementById('svgContainer');
+        const emptyState = document.getElementById('emptyState');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const zoomLevel = document.getElementById('zoomLevel');
+        const filename = document.getElementById('filename');
+
+        const ZOOM_STEP = 0.1;
+        const MIN_ZOOM = 0.1;
+        const MAX_ZOOM = 5;
+
+        // File upload handler
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            // Accept both .svg files and files with svg+xml mime type
+            const isSvgFile = file.name.toLowerCase().endsWith('.svg') || file.type === 'image/svg+xml';
+            
+            if (isSvgFile) {
+                currentFile = file;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        svgContainer.innerHTML = event.target.result;
+                        emptyState.style.display = 'none';
+                        filename.textContent = file.name;
+                        resetView();
+                        enableControls();
+                        console.log('SVG loaded successfully:', file.name);
+                    } catch (error) {
+                        console.error('Error loading SVG:', error);
+                        alert('Error loading SVG file. Please make sure it\'s a valid SVG.');
+                    }
+                };
+                reader.onerror = () => {
+                    console.error('Error reading file');
+                    alert('Error reading file');
+                };
+                reader.readAsText(file);
+            } else {
+                alert('Please upload a valid SVG file (.svg)');
+                fileInput.value = '';
+            }
+        });
+
+        // Zoom controls
+        zoomInBtn.addEventListener('click', () => {
+            zoom(1 + ZOOM_STEP);
+        });
+
+        zoomOutBtn.addEventListener('click', () => {
+            zoom(Math.max(MIN_ZOOM, currentZoom - ZOOM_STEP));
+        });
+
+        resetBtn.addEventListener('click', resetView);
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (currentFile) {
+                if (e.key === '+' || e.key === '=') {
+                    e.preventDefault();
+                    zoom(Math.min(MAX_ZOOM, currentZoom + ZOOM_STEP));
+                } else if (e.key === '-' || e.key === '_') {
+                    e.preventDefault();
+                    zoom(Math.max(MIN_ZOOM, currentZoom - ZOOM_STEP));
+                } else if (e.key === '0') {
+                    e.preventDefault();
+                    resetView();
+                }
+            }
+        });
+
+        // Mouse wheel zoom
+        viewer.addEventListener('wheel', (e) => {
+            if (currentFile && e.ctrlKey) {
+                e.preventDefault();
+                const direction = e.deltaY > 0 ? -1 : 1;
+                const newZoom = currentZoom + direction * ZOOM_STEP;
+                zoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, newZoom)));
+            }
+        });
+
+        // Pan functionality
+        viewer.addEventListener('mousedown', (e) => {
+            if (currentFile) {
+                isPanning = true;
+                startX = e.clientX - panX;
+                startY = e.clientY - panY;
+                viewer.classList.add('panning');
+            }
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (isPanning && currentFile) {
+                panX = e.clientX - startX;
+                panY = e.clientY - startY;
+                updateTransform();
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isPanning = false;
+            viewer.classList.remove('panning');
+        });
+
+        // Touch support for mobile
+        viewer.addEventListener('touchstart', (e) => {
+            if (currentFile && e.touches.length === 1) {
+                isPanning = true;
+                startX = e.touches[0].clientX - panX;
+                startY = e.touches[0].clientY - panY;
+            }
+        });
+
+        viewer.addEventListener('touchmove', (e) => {
+            if (isPanning && currentFile && e.touches.length === 1) {
+                panX = e.touches[0].clientX - startX;
+                panY = e.touches[0].clientY - startY;
+                updateTransform();
+            }
+        });
+
+        viewer.addEventListener('touchend', () => {
+            isPanning = false;
+        });
+
+        // Zoom function
+        function zoom(newZoom) {
+            newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, newZoom));
+            currentZoom = newZoom;
+            zoomLevel.textContent = Math.round(currentZoom * 100);
+            updateTransform();
+        }
+
+        // Update transform
+        function updateTransform() {
+            const centerX = viewer.clientWidth / 2;
+            const centerY = viewer.clientHeight / 2;
+
+            const translateX = centerX - (centerX - panX) / currentZoom;
+            const translateY = centerY - (centerY - panY) / currentZoom;
+
+            svgContainer.style.transform = `translate(${translateX}px, ${translateY}px) scale(${currentZoom})`;
+        }
+
+        // Reset view
+        function resetView() {
+            currentZoom = 1;
+            panX = 0;
+            panY = 0;
+            zoomLevel.textContent = '100';
+            updateTransform();
+        }
+
+        // Enable controls
+        function enableControls() {
+            zoomInBtn.disabled = false;
+            zoomOutBtn.disabled = false;
+            resetBtn.disabled = false;
+        }
+    </script>
+</body>
+</html>
